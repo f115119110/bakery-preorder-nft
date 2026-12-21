@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>店家後台｜肉桂捲預購券</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<nav><a href="index.html">顧客頁</a><a href="merchant.html">店家後台</a></nav>
+<h1>店家後台</h1>
+
+<section>
+<h2>營運總覽</h2>
+<div class="stats">
+<div>已售<b id="sold">—</b></div>
+<div>已核銷<b id="redeemed">—</b></div>
+<div>會員數<b id="members">—</b></div>
+<div>累計營收<b id="revenue">—</b></div>
+<div>品牌待提領<b id="ownerEarn">—</b></div>
+<div>合作方待提領<b id="partnerEarn">—</b></div>
+</div>
+<button id="reload">重新整理</button>
+</section>
+
+<section>
+<h2>核銷（貼上顧客出示的核銷碼）</h2>
+<p><input id="code" size="50" placeholder="例如 3:0x…"><button id="redeem">核銷並交付禮盒</button></p>
+</section>
+
+<section>
+<h2>全部預購券</h2>
+<table><thead><tr><th>ID</th><th>持有人</th><th>狀態</th></tr></thead><tbody id="list"></tbody></table>
+</section>
+
+<section>
+<h2>分潤與管理（需連接店主或合作方錢包）</h2>
+<p id="who">尚未連接錢包。</p>
+<button id="connect">連接 MetaMask</button>
+<button id="claim">提領我的分潤</button>
+<button id="pause">暫停販售與核銷</button>
+<button id="unpause">恢復營業</button>
+<p><input id="partner" size="44" placeholder="合作方錢包公開地址 0x…"><button id="setPartner">設定合作方</button></p>
+<p><input id="staff" size="44" placeholder="店員錢包公開地址 0x…"><button id="setStaff">新增店員</button></p>
+<p id="partnerNow"></p>
+</section>
+
+<div id="status" role="status"></div>
+</main>
+<script src="app.js"></script>
+<script src="public.js"></script>
+<script>
+const address = id => {
+  const v = el(id).value.trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(v)) throw new Error("地址格式不正確（只填公開地址，絕不要填私鑰或助記詞）");
+  return v;
+};
+
+function row(values) {
+  const tr = document.createElement("tr");
+  for (const value of values) tr.insertCell().textContent = value;
+  return tr;
+}
+
+async function refresh() {
+  const b = await api("/api/dashboard");
+  el("sold").textContent = b.sold + " / 20";
+  el("redeemed").textContent = b.redeemed;
+  el("members").textContent = b.members;
+  el("revenue").textContent = eth(b.revenueWei);
+  el("ownerEarn").textContent = eth(b.ownerEarningsWei);
+  el("partnerEarn").textContent = eth(b.partnerEarningsWei);
+  el("partnerNow").textContent = "店主 " + b.owner + "｜合作方 " + b.partner + "｜" + (b.paused ? "暫停中" : "營業中");
+
+  el("list").replaceChildren(...b.vouchers.map(v => row([v.id, short(v.holder), v.redeemedAt ? "已兌換" : "未兌換"])));
+}
+
+action(el("redeem"), async () => {
+  const m = el("code").value.trim().match(/^(\d{1,2}):0x([0-9a-fA-F]{130})$/);
+  if (!m) throw new Error("核銷碼格式不正確");
+  // redeem(uint256,bytes)：Token ID、位移、長度、65 位元組簽章
+  await send("redeem", word(m[1]) + word(64) + word(65) + m[2].padEnd(192, "0"));
+  el("code").value = "";
+  await refresh();
+});
+action(el("reload"), refresh);
+action(el("connect"), async () => { await connect(); el("who").textContent = "目前錢包 " + account; });
+for (const name of ["claim", "pause", "unpause"]) {
+  action(el(name), async () => { await send(name); await refresh(); });
+}
+action(el("setPartner"), async () => { await send("setPartner", addrWord(address("partner"))); await refresh(); });
+action(el("setStaff"), async () => { await send("setStaff", addrWord(address("staff")) + word(1)); await refresh(); });
+
+(async () => {
+  await loadConfig();
+  if (!config.contractAddress) { say("合約尚未部署。"); return; }
+  await refresh();
+})().catch(e => say(explain(e)));
+</script>
+</body>
+</html>

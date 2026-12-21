@@ -1,0 +1,21 @@
+body{margin:0;background:#faf6f1;color:#3a2619;font-family:system-ui,"Microsoft JhengHei",sans-serif;line-height:1.7}
+main{max-width:720px;margin:auto;padding:24px 16px}
+section{background:#fff;border:1px solid #e6d8ca;border-radius:12px;padding:20px;margin:16px 0}
+h2{margin:0 0 8px;font-size:1.2rem}
+nav a{margin-right:16px}
+a{color:#8a4b24}
+img{max-width:100%;border-radius:8px}
+dt{font-weight:700;margin-top:8px}
+dd{margin:0;overflow-wrap:anywhere}
+button{font:inherit;font-weight:700;background:#8a4b24;color:#fff;border:0;border-radius:8px;padding:8px 18px;cursor:pointer;margin:4px 6px 4px 0}
+button:disabled{opacity:.45;cursor:default}
+input,select{font:inherit;padding:6px 8px;border:1px solid #cdb8a4;border-radius:8px;margin:4px 6px 4px 0}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{border-bottom:1px solid #eadfd3;padding:6px 4px;text-align:left;vertical-align:top}
+.card{border:1px solid #e6d8ca;border-radius:10px;padding:12px;margin:10px 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.stats div{background:#f7efe6;border-radius:10px;padding:10px}
+.stats b{display:block;font-size:1.3rem}
+#status{position:sticky;bottom:0;background:#3a2619;color:#fff;border-radius:8px;padding:10px 14px;overflow-wrap:anywhere}
+#status:empty{display:none}
+#status a{color:#ffd9b8}

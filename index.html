@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手作肉桂捲禮盒預購券｜升級版</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<nav><a href="index.html">顧客頁</a><a href="merchant.html">店家後台</a></nav>
+<p>區塊鏈期末專題｜Ethereum Sepolia 測試網</p>
+<h1>手作肉桂捲禮盒預購券</h1>
+
+<section>
+<img id="image" alt="肉桂捲照片">
+<p><small>照片：Andy Li，Wikimedia Commons（CC0）</small></p>
+<dl>
+<dt>權益</dt><dd>預訂並兌換一份手作肉桂捲禮盒（6 入）</dd>
+<dt>限量</dt><dd>20 張，已售 <span id="sold">—</span> 張</dd>
+<dt>價格</dt><dd>0.001 測試 ETH；會員 0.0009（無實際價值），另付 Gas</dd>
+<dt>取貨期限</dt><dd id="deadline">—</dd>
+<dt>規則</dt><dd>每個錢包限購 2 張，熟客 4 張。兌換 2 次升為熟客。已兌換的券不能轉讓。</dd>
+<dt>分潤</dt><dd>每筆款項 90% 歸烘焙品牌、10% 歸合作方，由合約自動記帳</dd>
+</dl>
+</section>
+
+<section>
+<h2>我的會員與購買</h2>
+<button id="connect">連接 MetaMask</button>
+<p id="member">尚未連接錢包。</p>
+<button id="join" disabled>免費加入會員</button>
+<button id="buy" disabled>購買預購券</button>
+</section>
+
+<section>
+<h2>我的預購券</h2>
+<div id="mine">連接錢包後顯示。</div>
+</section>
+
+<section>
+<h2>查券（不需連接錢包）</h2>
+<input id="query" type="number" min="1" max="20" placeholder="Token ID">
+<button id="lookup">查詢</button>
+<p id="result"></p>
+<p>
+<a id="meta" target="_blank" rel="noopener">查看 Metadata JSON</a><br>
+<a id="original" target="_blank" rel="noopener">查看 IPFS 圖片</a><br>
+<a id="contract" target="_blank" rel="noopener">在 Etherscan 查看合約</a>
+</p>
+</section>
+
+<div id="status" role="status"></div>
+</main>
+<script src="app.js"></script>
+<script src="public.js"></script>
+<script>
+let board = null;
+const holderIs = v => account && v.holder.toLowerCase() === account.toLowerCase();
+const date = ts => new Date(ts * 1000).toLocaleDateString("zh-TW");
+
+function voucherText(v) {
+  const state = v.redeemedAt ? "已兌換（" + date(v.redeemedAt) + "）" : "未兌換";
+  const booking = v.reservation ? "；預約 " + v.reservation.date + " " + v.reservation.slot : "";
+  return "#" + v.id + "　持有人 " + short(v.holder) + "　" + state + booking;
+}
+
+async function refresh() {
+  board = await api("/api/dashboard");
+  el("sold").textContent = board.sold;
+  el("deadline").textContent = date(board.deadline) + (board.paused ? "（目前暫停販售與核銷）" : "");
+  if (account) await renderAccount();
+}
+
+function setOff(id, off) {
+  el(id).disabled = off;
+  el(id).dataset.off = off ? "1" : "";
+}
+
+async function renderAccount() {
+  const who = addrWord(account);
+  const [tier, price, limit, bought, points] = await Promise.all(
+    ["tierOf", "priceOf", "limitOf", "boughtBy", "points"].map(n => call(n, who).then(h => BigInt("0x" + h))));
+  el("member").textContent = short(account) + "｜" + ["非會員", "會員", "熟客"][Number(tier)] +
+    "｜兌換點數 " + points + "｜已購 " + bought + "/" + limit + " 張｜你的價格 " + eth(price);
+  setOff("join", tier > 0n);
+  setOff("buy", board.paused || bought >= limit || board.sold >= 20);
+  el("buy").dataset.price = price.toString();
+  renderMine();
+}
+
+function renderMine() {
+  const box = el("mine");
+  box.textContent = "";
+  const mine = board.vouchers.filter(holderIs);
+  if (!mine.length) { box.textContent = "這個錢包目前沒有預購券。"; return; }
+  for (const v of mine) {
+    const card = document.createElement("div");
+    card.className = "card";
+    const title = document.createElement("p");
+    title.textContent = voucherText(v);
+    card.appendChild(title);
+    if (!v.redeemedAt) card.append(...controls(v));
+    box.appendChild(card);
+  }
+}
+
+function controls(v) {
+  const code = document.createElement("button");
+  code.textContent = "到店核銷：產生核銷碼";
+  const box = document.createElement("textarea");
+  box.readOnly = true;
+  box.rows = 3;
+  box.style.cssText = "width:100%;display:none";
+  action(code, async () => {
+    await connect();
+    const digest = "0x" + await call("redeemDigest", word(v.id));
+    const signature = await ethereum.request({ method: "personal_sign", params: [digest, account] });
+    box.value = v.id + ":" + signature;
+    box.style.display = "block";
+    box.select();
+    say("請把核銷碼複製給店員。只在到店時出示，不要傳給別人。");
+  });
+  return [code, box];
+}
+
+action(el("connect"), async () => { await connect(); await refresh(); });
+action(el("join"), async () => { await send("join"); await refresh(); });
+action(el("buy"), async () => { await send("buy", "", BigInt(el("buy").dataset.price)); await refresh(); });
+action(el("lookup"), async () => {
+  await refresh();
+  const v = board.vouchers.find(x => x.id === Number(el("query").value));
+  el("result").textContent = v ? voucherText(v) : "沒有這張券（目前已售 " + board.sold + " 張）。";
+});
+
+(async () => {
+  await loadConfig();
+  el("image").src = config.gateway + "/ipfs/" + config.imageCid;
+  el("original").href = config.gateway + "/ipfs/" + config.imageCid;
+  el("meta").href = config.gateway + "/ipfs/" + config.metadataCid;
+  if (!config.contractAddress) {
+    el("connect").disabled = el("lookup").disabled = true;
+    say("合約尚未部署。");
+    return;
+  }
+  el("contract").href = "https://sepolia.etherscan.io/address/" + config.contractAddress;
+  await refresh();
+  if (window.ethereum) ethereum.on("accountsChanged", a => { account = a[0] || null; refresh(); });
+})().catch(e => say(explain(e)));
+</script>
+</body>
+</html>
