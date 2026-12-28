@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header id="top"><div class="bar"><a class="brand" href="index.html"><span class="logo">🥐</span><span><b>肉桂捲預購鏈</b><small>讓每一盒預購都查得到</small></span></a><nav><a href="index.html#top">首頁</a><a href="index.html#mine-box">我的券</a><a href="index.html#records">透明紀錄</a><a href="index.html#search">查券</a><a href="merchant.html" class="on">店家後台</a></nav><button id="connect" class="wallet">連接錢包</button></div></header>
 <main>
-<nav><a href="index.html">顧客頁</a><a href="merchant.html">店家後台</a></nav>
 <h1>店家後台</h1>
 
 <section>
@@ -31,13 +31,12 @@
 
 <section>
 <h2>全部預購券</h2>
-<table><thead><tr><th>ID</th><th>持有人</th><th>狀態</th></tr></thead><tbody id="list"></tbody></table>
+<div class="scroll"><table><thead><tr><th>ID</th><th>持有人</th><th>狀態</th></tr></thead><tbody id="list"></tbody></table></div>
 </section>
 
 <section>
-<h2>分潤與管理（需連接店主或合作方錢包）</h2>
+<h2>分潤與管理（先按右上角連接店主或合作方錢包）</h2>
 <p id="who">尚未連接錢包。</p>
-<button id="connect">連接 MetaMask</button>
 <button id="claim">提領我的分潤</button>
 <button id="pause">暫停販售與核銷</button>
 <button id="unpause">恢復營業</button>
@@ -59,7 +58,12 @@ const address = id => {
 
 function row(values) {
   const tr = document.createElement("tr");
-  for (const value of values) tr.insertCell().textContent = value;
+  values.forEach((value, i) => {
+    const span = document.createElement("span");
+    span.textContent = value;
+    if (i === 2) span.className = value === "已兌換" ? "badge done" : "badge wait";
+    tr.insertCell().appendChild(span);
+  });
   return tr;
 }
 
@@ -85,7 +89,7 @@ action(el("redeem"), async () => {
   await refresh();
 });
 action(el("reload"), refresh);
-action(el("connect"), async () => { await connect(); el("who").textContent = "目前錢包 " + account; });
+action(el("connect"), async () => { await connect(); el("who").textContent = "目前錢包 " + account; el("connect").textContent = short(account); });
 for (const name of ["claim", "pause", "unpause"]) {
   action(el(name), async () => { await send(name); await refresh(); });
 }

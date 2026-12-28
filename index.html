@@ -3,53 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>手作肉桂捲禮盒預購券｜升級版</title>
+<title>手作肉桂捲禮盒預購券</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header id="top"><div class="bar"><a class="brand" href="index.html"><span class="logo">🥐</span><span><b>肉桂捲預購鏈</b><small>讓每一盒預購都查得到</small></span></a><nav><a href="index.html#top" class="on">首頁</a><a href="index.html#mine-box">我的券</a><a href="index.html#records">透明紀錄</a><a href="index.html#search">查券</a><a href="merchant.html">店家後台</a></nav><button id="connect" class="wallet">連接錢包</button></div></header>
 <main>
-<nav><a href="index.html">顧客頁</a><a href="merchant.html">店家後台</a></nav>
-<p>區塊鏈期末專題｜Ethereum Sepolia 測試網</p>
+<section class="hero">
+<div><img id="image" alt="肉桂捲照片"><p><small>照片：Andy Li，Wikimedia Commons（CC0）</small></p></div>
+<div>
+<span class="tag">Ethereum Sepolia 測試網｜區塊鏈期末專題</span>
 <h1>手作肉桂捲禮盒預購券</h1>
-
-<section>
-<img id="image" alt="肉桂捲照片">
-<p><small>照片：Andy Li，Wikimedia Commons（CC0）</small></p>
 <dl>
 <dt>權益</dt><dd>預訂並兌換一份手作肉桂捲禮盒（6 入）</dd>
-<dt>限量</dt><dd>20 張，已售 <span id="sold">—</span> 張</dd>
 <dt>價格</dt><dd>0.001 測試 ETH；會員 0.0009（無實際價值），另付 Gas</dd>
 <dt>取貨期限</dt><dd id="deadline">—</dd>
 <dt>規則</dt><dd>每個錢包限購 2 張，熟客 4 張。兌換 2 次升為熟客。已兌換的券不能轉讓。</dd>
-<dt>分潤</dt><dd>每筆款項 90% 歸烘焙品牌、10% 歸合作方，由合約自動記帳</dd>
+<dt>分潤</dt><dd>90% 歸烘焙品牌、10% 歸合作方，由合約自動記帳</dd>
 </dl>
-</section>
-
-<section>
-<h2>我的會員與購買</h2>
-<button id="connect">連接 MetaMask</button>
-<p id="member">尚未連接錢包。</p>
+<p id="member" class="note">尚未連接錢包。</p>
 <button id="join" disabled>免費加入會員</button>
 <button id="buy" disabled>購買預購券</button>
+</div>
 </section>
 
-<section>
+<div class="stats">
+<div>已售（限量 20）<b id="sold">—</b></div>
+<div>已兌換<b id="redeemed">—</b></div>
+<div>會員數<b id="members">—</b></div>
+<div>累計營收<b id="revenue">—</b></div>
+</div>
+
+<section id="mine-box">
 <h2>我的預購券</h2>
 <div id="mine">連接錢包後顯示。</div>
 </section>
 
-<section>
-<h2>查券（不需連接錢包）</h2>
-<input id="query" type="number" min="1" max="20" placeholder="Token ID">
-<button id="lookup">查詢</button>
-<p id="result"></p>
-<p>
-<a id="meta" target="_blank" rel="noopener">查看 Metadata JSON</a><br>
-<a id="original" target="_blank" rel="noopener">查看 IPFS 圖片</a><br>
-<a id="contract" target="_blank" rel="noopener">在 Etherscan 查看合約</a>
-</p>
+<section id="records">
+<h2>透明紀錄</h2>
+<p class="note">每一張券的持有人與兌換狀態都直接讀自區塊鏈。</p>
+<div class="scroll"><table><thead><tr><th>券號</th><th>持有人</th><th>狀態</th><th>鏈上紀錄</th></tr></thead><tbody id="list"></tbody></table></div>
 </section>
 
+<section id="search">
+<h2>查券（不需連接錢包）</h2>
+<input id="query" type="number" min="1" max="20" placeholder="券號">
+<button id="lookup">查詢</button>
+<p id="result"></p>
+<p class="links">
+<a id="meta" target="_blank" rel="noopener">Metadata JSON ↗</a>
+<a id="original" target="_blank" rel="noopener">IPFS 圖片 ↗</a>
+<a id="contract" target="_blank" rel="noopener">Etherscan 合約 ↗</a>
+</p>
+</section>
+</main>
 <div id="status" role="status"></div>
 </main>
 <script src="app.js"></script>
@@ -67,9 +74,30 @@ function voucherText(v) {
 
 async function refresh() {
   board = await api("/api/dashboard");
-  el("sold").textContent = board.sold;
+  el("sold").textContent = board.sold + " 張";
+  el("redeemed").textContent = board.redeemed + " 張";
+  el("members").textContent = board.members + " 人";
+  el("revenue").textContent = eth(board.revenueWei);
+  renderRecords();
   el("deadline").textContent = date(board.deadline) + (board.paused ? "（目前暫停販售與核銷）" : "");
   if (account) await renderAccount();
+}
+
+function renderRecords() {
+  el("list").replaceChildren(...[...board.vouchers].reverse().map(v => {
+    const tr = document.createElement("tr");
+    tr.insertCell().textContent = "#" + v.id;
+    tr.insertCell().textContent = short(v.holder);
+    const badge = document.createElement("span");
+    badge.className = v.redeemedAt ? "badge done" : "badge wait";
+    badge.textContent = v.redeemedAt ? "已兌換 " + date(v.redeemedAt) : "待兌換";
+    tr.insertCell().appendChild(badge);
+    const a = document.createElement("a");
+    a.href = "https://sepolia.etherscan.io/nft/" + config.contractAddress + "/" + v.id;
+    a.target = "_blank"; a.rel = "noopener"; a.textContent = "查看紀錄 ↗";
+    tr.insertCell().appendChild(a);
+    return tr;
+  }));
 }
 
 function setOff(id, off) {
@@ -124,7 +152,7 @@ function controls(v) {
   return [code, box];
 }
 
-action(el("connect"), async () => { await connect(); await refresh(); });
+action(el("connect"), async () => { await connect(); el("connect").textContent = short(account); await refresh(); });
 action(el("join"), async () => { await send("join"); await refresh(); });
 action(el("buy"), async () => { await send("buy", "", BigInt(el("buy").dataset.price)); await refresh(); });
 action(el("lookup"), async () => {
@@ -145,7 +173,7 @@ action(el("lookup"), async () => {
   }
   el("contract").href = "https://sepolia.etherscan.io/address/" + config.contractAddress;
   await refresh();
-  if (window.ethereum) ethereum.on("accountsChanged", a => { account = a[0] || null; refresh(); });
+  if (window.ethereum) ethereum.on("accountsChanged", a => { account = a[0] || null; el("connect").textContent = account ? short(account) : "連接錢包"; refresh(); });
 })().catch(e => say(explain(e)));
 </script>
 </body>
